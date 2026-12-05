@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCGG Opponent Predictor - Magic Chess: Go Go</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Orbitron', 'sans-serif'],
+          },
+          colors: {
+            esports: {
+              bg: '#090b10',
+              card: '#111622',
+              cardHover: '#171e2e',
+              border: '#1f293d',
+              cyan: '#00f0ff',
+              purple: '#9d4edd',
+              gold: '#fbbf24',
+              crimson: '#ef4444',
+              emerald: '#10b981'
+            }
+          },
+          animation: {
+            'pulse-glow': 'pulseGlow 2.5s infinite',
+            'float': 'float 3s ease-in-out infinite',
+          },
+          keyframes: {
+            pulseGlow: {
+              '0%, 100%': { boxShadow: '0 0 20px rgba(0, 240, 255, 0.25), inset 0 0 12px rgba(0, 240, 255, 0.1)' },
+              '50%': { boxShadow: '0 0 35px rgba(157, 78, 221, 0.45), inset 0 0 20px rgba(0, 240, 255, 0.2)' },
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-4px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #090b10;
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(157, 78, 221, 0.14), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(0, 240, 255, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 40%);
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090b10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1f293d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00f0ff;
+    }
+
+    .glass-panel {
+      background: rgba(17, 22, 34, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(31, 41, 61, 0.9);
+    }
+
+    .cyber-grid {
+      background-size: 28px 28px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    }
+  </style>
+</head>
+<body class="cyber-grid antialiased selection:bg-cyan-500 selection:text-slate-950 pb-16">
+
+  <!-- Toast / Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-slate-800/80 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 p-0.5 shadow-lg shadow-cyan-500/20 flex-shrink-0">
+          <div class="w-full h-full bg-slate-950 rounded-[10px] flex items-center justify-center">
+            <!-- Chess / Crossed Swords SVG Icon -->
+            <svg class="w-6 h-6 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M14.5 6.5L18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-extrabold text-base sm:text-lg tracking-wider bg-gradient-to-r from-cyan-300 via-white to-purple-400 bg-clip-text text-transparent">
+              MCGG PREDICTOR
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              AI + 100% Pola
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Magic Chess: Go Go • Tanpa Menghitung, Cukup Klik Lawan</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-guide-toggle" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Cara Pola</span>
+        </button>
+        <button id="btn-reset-match" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset Match</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- Collapsible Pattern Guide Modal/Panel -->
+    <section id="guide-panel" class="hidden glass-panel rounded-2xl p-4 sm:p-5 border border-amber-500/30 bg-gradient-to-br from-slate-900/95 to-amber-950/20">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center font-bold text-sm">?</span>
+          <h2 class="font-display font-bold text-sm sm:text-base text-amber-300">Rahasia Algoritma Rotasi 7 Lawan MCGG</h2>
+        </div>
+        <button id="btn-close-guide" type="button" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
+          <p class="font-bold text-cyan-300">1. Siklus 7 Ronde (PvP 1 s/d PvP 7)</p>
+          <ul class="list-disc list-inside space-y-1 text-slate-300">
+            <li><strong class="text-white">Ronde PvP 1 & 2:</strong> Acak dari 7 lawan. Cukup klik siapa lawanmu.</li>
+            <li><strong class="text-emerald-400">Ronde PvP 3 (Kunci Pola):</strong> Lawanmu adalah <em>"Siapa yang dilawan oleh Lawan R1 saat R2"</em>.</li>
+            <li><strong class="text-white">Ronde PvP 4:</strong> Acak dari sisa lawan yang belum ditemui.</li>
+            <li><strong class="text-emerald-400">Ronde PvP 5:</strong> Lawanmu adalah <em>"Siapa yang dilawan oleh Lawan R1 saat R4"</em>.</li>
+            <li><strong class="text-emerald-400">Ronde PvP 6:</strong> Lawanmu adalah <em>"Siapa yang dilawan oleh Lawan R3 saat R5"</em>.</li>
+            <li><strong class="text-amber-300">Ronde PvP 7 (100% Pasti):</strong> Otomatis mengunci 1 lawan terakhir yang belum pernah bertemu!</li>
+          </ul>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1.5">
+          <p class="font-bold text-purple-300">2. Cara Pakai Super Cepat (Anti Ribet)</p>
+          <ul class="list-disc list-inside space-y-1 text-slate-300">
+            <li><strong class="text-cyan-300">Pakai Screenshot:</strong> Tekan <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-[11px]">Ctrl+V</kbd> atau upload gambar papan skor / board saat ronde berlangsung. AI akan membaca semua nama pemain & ikon pedang silang otomatis!</li>
+            <li><strong class="text-white">Pakai 1-Klik Manual:</strong> Setiap selesai PvP, cukup tap tombol nama lawan yang baru saja kamu hadapi.</li>
+            <li><strong class="text-rose-400">Pemain Gugur:</strong> Jika ada musuh tereliminasi, klik ikon tengkorak/eliminasi pada namanya agar rotasi langsung menyesuaikan Top 4 / Top 3!</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- HERO SECTION: PREDIKSI LAWAN BERIKUTNYA -->
+    <section id="prediction-hero" class="relative overflow-hidden rounded-3xl glass-panel border-2 border-cyan-500/40 animate-pulse-glow p-5 sm:p-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-2 flex-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="current-round-badge" class="px-3 py-1 rounded-full text-xs font-display font-bold tracking-wider bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30">
+              RONDE PvP 1 (STAGE I-2)
+            </span>
+            <span id="confidence-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+              POOL AWAL (7 KANDIDAT)
+            </span>
+          </div>
+
+          <p class="text-xs sm:text-sm uppercase tracking-widest text-slate-400 font-semibold pt-1">
+            Prediksi Lawan Berikutnya
+          </p>
+
+          <!-- Main Predicted Opponent Display -->
+          <div id="primary-prediction-box" class="flex flex-wrap items-center gap-3">
+            <h2 id="predicted-name" class="font-display font-black text-2xl sm:text-4xl tracking-wide text-white">
+              Menunggu Data Ronde 1
+            </h2>
+            <span id="predicted-probability" class="px-3 py-1 rounded-xl font-display font-extrabold text-sm sm:text-base bg-slate-800 text-cyan-300 border border-cyan-500/30">
+              14.3% / Lawan
+            </span>
+          </div>
+
+          <p id="prediction-reason" class="text-xs sm:text-sm text-slate-300 bg-slate-950/60 border border-slate-800/90 rounded-xl p-3 leading-relaxed">
+            Pilih siapa lawan yang kamu hadapi di <strong class="text-cyan-300">Ronde PvP 1</strong> pada tombol di bawah, atau tempel (<kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-[11px]">Ctrl+V</kbd>) screenshot papan skor.
+          </p>
+        </div>
+
+        <!-- Secondary / Top Candidates Card -->
+        <div class="w-full md:w-72 bg-slate-950/75 rounded-2xl p-3.5 border border-slate-800 flex flex-col justify-between space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-400 uppercase tracking-wider">Kandidat Aktif</span>
+            <span id="alive-counter" class="text-emerald-400 font-semibold">7 / 7 Hidup</span>
+          </div>
+          <div id="candidate-pills" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE HELPER PROMPT (For Round 3, 5, 6 Pattern Clues without manual math!) -->
+      <div id="pattern-clue-banner" class="hidden mt-4 pt-4 border-t border-slate-800/90">
+        <div class="rounded-2xl bg-gradient-to-r from-amber-500/15 via-purple-500/15 to-cyan-500/15 border border-amber-400/40 p-3.5 sm:p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="inline-flex h-2.5 w-2.5 rounded-full bg-amber-400 animate-ping"></span>
+                <span class="text-xs font-display font-bold uppercase tracking-wider text-amber-300">
+                  Kunci 100% Akurat Ronde Ini!
+                </span>
+              </div>
+              <p id="clue-question-text" class="text-sm font-semibold text-white mt-1">
+                Siapa yang dilawan oleh <span class="text-cyan-300">Lawan 1</span> pada ronde sebelumnya?
+              </p>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Cek ikon pedang silang di papan skor atau upload screenshot — sistem otomatis mengunci lawanmu!
+              </p>
+            </div>
+            <div id="clue-quick-buttons" class="flex flex-wrap gap-1.5">
+              <!-- Quick 1-tap buttons for who the anchor fought -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TWO COLUMN GRID: LEFT = 1-CLICK OPPONENT TRACKER | RIGHT = AI SCREENSHOT DETECTOR -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- LEFT COLUMN (7 cols): 1-CLICK OPPONENT ACTION BOARD -->
+      <section class="lg:col-span-7 glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+              <span class="w-2 h-6 rounded-full bg-cyan-400"></span>
+              Daftar 7 Lawan (Klik Yang Dihadapi)
+            </h3>
+            <p class="text-xs text-slate-400">Tap <strong class="text-cyan-300">LAWAN</strong> saat bertemu di ronde ini • Tap <strong class="text-slate-200">Nama</strong> untuk edit</p>
+          </div>
+          <button id="btn-undo-round" type="button" disabled class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700 transition flex items-center gap-1">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+            Undo Ronde
+          </button>
+        </div>
+
+        <!-- 7 Opponent Cards List -->
+        <div id="opponents-grid" class="space-y-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (5 cols): GEMINI VISION SCREENSHOT DETECTOR -->
+      <section class="lg:col-span-5 glass-panel rounded-3xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+              <span class="w-2 h-6 rounded-full bg-purple-500"></span>
+              Deteksi Screenshot AI
+            </h3>
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+              Gemini Vision
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Upload tangkapan layar papan skor / daftar pemain kanan layar MCGG, atau tekan <kbd class="px-1.5 py-0.5 bg-slate-800 text-slate-200 rounded border border-slate-700">Ctrl+V</kbd> langsung di halaman ini. AI otomatis mengisi 7 nama, status hidup/eliminasi, dan ronde!
+          </p>
+
+          <!-- Dropzone & Paste Area -->
+          <label id="screenshot-dropzone" for="screenshot-input" class="group relative flex flex-col items-center justify-center w-full min-h-[175px] rounded-2xl border-2 border-dashed border-slate-700 hover:border-cyan-400 bg-slate-950/60 hover:bg-slate-900/80 transition cursor-pointer p-4 text-center overflow-hidden">
+            <input id="screenshot-input" type="file" accept="image/*" class="hidden" />
+
+            <!-- Default Idle Prompt -->
+            <div id="dropzone-idle" class="space-y-2.5 pointer-events-none">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-cyan-500/20 to-purple-500/20 border border-cyan-500/30 flex items-center justify-center group-hover:scale-105 transition">
+                <svg class="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-sm font-bold text-slate-200 group-hover:text-cyan-300 transition">
+                  Pilih Screenshot / Paste (Ctrl+V)
+                </p>
+                <p class="text-[11px] text-slate-400 mt-0.5">
+                  Mendukung JPG, PNG, WEBP dari HP atau Emulator PC
+                </p>
+              </div>
+            </div>
+
+            <!-- Image Preview & Scanning Overlay -->
+            <div id="dropzone-preview-wrapper" class="hidden relative w-full h-full flex flex-col items-center">
+              <img id="screenshot-preview" src="" alt="Preview Screenshot MCGG" class="max-h-44 w-auto rounded-xl object-contain border border-slate-700 shadow-lg" />
+              <span class="mt-2 text-[11px] text-cyan-300 font-medium">Klik untuk ganti gambar lain</span>
+            </div>
+
+            <!-- Loading Spinner Overlay -->
+            <div id="ai-loading-overlay" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-10">
+              <div class="w-10 h-10 border-4 border-cyan-500/30 border-t-cyan-400 rounded-full animate-spin mb-3"></div>
+              <p class="text-xs font-display font-bold text-cyan-300 tracking-wide animate-pulse">
+                MENGANALISIS PAPAN SKOR...
+              </p>
+              <p class="text-[11px] text-slate-400 mt-1">
+                Mengekstrak 7 nama pemain, HP, ronde & pedang silang
+              </p>
+            </div>
+          </label>
+
+          <!-- AI Detection Summary Box -->
+          <div id="ai-result-box" class="hidden rounded-2xl bg-slate-950/80 border border-emerald-500/30 p-3 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-emerald-400 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                Hasil Scan AI Diterapkan
+              </span>
+              <span id="ai-detected-stage" class="px-2 py-0.5 rounded bg-slate-800 text-cyan-300 font-mono text-[11px]">-</span>
+            </div>
+            <p id="ai-summary-text" class="text-slate-300 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- Quick Stage Selector (Optional Sync) -->
+        <div class="pt-2 border-t border-slate-800/80">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-400">Sinkronisasi Manual Ronde PvP:</span>
+            <span id="cycle-indicator" class="text-[11px] font-bold text-purple-300">Siklus #1 (R1–R7)</span>
+          </div>
+          <div class="grid grid-cols-7 gap-1" id="pvp-step-pills">
+            <!-- 1 to 7 cycle indicators -->
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- BOTTOM SECTION: VISUAL MATCH HISTORY TIMELINE -->
+    <section class="glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-sm sm:text-base text-white flex items-center gap-2">
+          <span class="w-2 h-5 rounded-full bg-emerald-400"></span>
+          Riwayat Pertandingan PvP
+        </h3>
+        <span id="total-rounds-played" class="text-xs text-slate-400 font-medium">0 Ronde Tercatat</span>
+      </div>
+
+      <div id="history-timeline" class="flex items-stretch gap-2.5 overflow-x-auto pb-2">
+        <div class="w-full py-6 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-2xl">
+          Belum ada riwayat ronde. Klik tombol <strong class="text-cyan-400">LAWAN</strong> pada pemain yang kamu hadapi di Ronde 1 untuk memulai prediksi!
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * MCGG OPPONENT PREDICTOR - CORE APPLICATION STATE & ROTATION ENGINE
+     * ============================================================================
+     * Menggunakan sistem rotasi siklus 7-ronde Magic Chess: Go Go (MCGG):
+     * - Siklus penuh terdiri dari 7 ronde PvP unik (1 lawan per ronde).
+     * - R1: Acak dari 7 pemain hidup.
+     * - R2: Acak dari 6 pemain tersisa.
+     * - R3: Terkunci 100% -> Pemain yang dilawan oleh [Lawan R1] saat [R2].
+     * - R4: Acak dari pemain yang belum dilawan di siklus ini.
+     * - R5: Terkunci 100% -> Pemain yang dilawan oleh [Lawan R1] saat [R4].
+     * - R6: Terkunci 100% -> Pemain yang dilawan oleh [Lawan R3] saat [R5].
+     * - R7: Terkunci 100% -> 1 pemain terakhir yang belum dilawan di siklus 1-6.
+     * - R8+: Mengulang urutan siklus yang telah terbentuk (dan otomatis melewati
+     *        pemain yang sudah tereliminasi / mati).
+     */
+
+    const apiKey = ""; // Disediakan otomatis oleh runtime environment
+
+    const STAGE_LABELS = [
+      "I-2 (PvP 1)", "I-3 (PvP 2)", "I-4 (PvP 3)",
+      "II-1 (PvP 4)", "II-2 (PvP 5)", "II-4 (PvP 6)", "II-5 (PvP 7)",
+      "III-1 (PvP 8)", "III-2 (PvP 9)", "III-4 (PvP 10)", "III-5 (PvP 11)",
+      "IV-1 (PvP 12)", "IV-2 (PvP 13)", "IV-4 (PvP 14)", "IV-5 (PvP 15)"
+    ];
+
+    // State utama aplikasi
+    const state = {
+      opponents: Array.from({ length: 7 }, (_, i) => ({
+        id: i,
+        name: `Lawan ${i + 1}`,
+        hp: 100,
+        eliminated: false
+      })),
+      // history: array of { roundNum: number (1-indexed), opponentId: number, method: string }
+      history: [],
+      // clueAnswers: menyimpan jawaban "siapa yang dilawan oleh anchor X pada ronde Y"
+      // key: targetRound (misal 3, 5, 6), value: opponentId yang terkunci
+      clueLocks: {}
+    };
+
+    // ============================================================================
+    // DOM REFERENCES
+    // ============================================================================
+    const elOpponentsGrid = document.getElementById('opponents-grid');
+    const elPredictedName = document.getElementById('predicted-name');
+    const elPredictedProb = document.getElementById('predicted-probability');
+    const elPredictionReason = document.getElementById('prediction-reason');
+    const elCurrentRoundBadge = document.getElementById('current-round-badge');
+    const elConfidenceBadge = document.getElementById('confidence-badge');
+    const elAliveCounter = document.getElementById('alive-counter');
+    const elCandidatePills = document.getElementById('candidate-pills');
+    const elPatternClueBanner = document.getElementById('pattern-clue-banner');
+    const elClueQuestionText = document.getElementById('clue-question-text');
+    const elClueQuickButtons = document.getElementById('clue-quick-buttons');
+    const elHistoryTimeline = document.getElementById('history-timeline');
+    const elTotalRoundsPlayed = document.getElementById('total-rounds-played');
+    const elBtnUndo = document.getElementById('btn-undo-round');
+    const elPvpStepPills = document.getElementById('pvp-step-pills');
+    const elCycleIndicator = document.getElementById('cycle-indicator');
+
+    // ============================================================================
+    // UTILITY: TOAST NOTIFICATION (Pengganti alert())
+    // ============================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'border-emerald-500/50 bg-slate-900/95 text-emerald-300',
+        error: 'border-rose-500/50 bg-slate-900/95 text-rose-300',
+        info: 'border-cyan-500/50 bg-slate-900/95 text-cyan-200',
+        warning: 'border-amber-500/50 bg-slate-900/95 text-amber-300'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl backdrop-blur-md text-xs font-medium flex items-center justify-between gap-3 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // ============================================================================
+    // PREDICTION ALGORITHM ENGINE
+    // ============================================================================
+    function calculatePrediction() {
+      const nextRound = state.history.length + 1;
+      const cycleIndex = ((nextRound - 1) % 7) + 1; // 1 s/d 7
+      const cycleNumber = Math.floor((nextRound - 1) / 7) + 1;
+
+      const aliveOpponents = state.opponents.filter(o => !o.eliminated);
+      const aliveIds = new Set(aliveOpponents.map(o => o.id));
+
+      // Jika semua lawan eliminasi / tinggal 1
+      if (aliveOpponents.length === 0) {
+        return {
+          nextRound,
+          cycleIndex,
+          cycleNumber,
+          lockedOpponent: null,
+          candidates: [],
+          confidenceText: "MATCH SELESAI",
+          probabilityLabel: "0%",
+          reason: "Semua lawan telah ditandai tereliminasi. Klik 'Reset Match' untuk pertandingan baru.",
+          clueConfig: null
+        };
+      }
+
+      if (aliveOpponents.length === 1) {
+        const lastOne = aliveOpponents[0];
+        return {
+          nextRound,
+          cycleIndex,
+          cycleNumber,
+          lockedOpponent: lastOne,
+          candidates: [lastOne],
+          confidenceText: "100% TERKUNCI (FINAL 1v1)",
+          probabilityLabel: "100% PASTI",
+          reason: `Hanya tersisa <strong class="text-cyan-300">${escapeHtml(lastOne.name)}</strong> yang masih hidup di arena. Kamu 100% akan melawannya!`,
+          clueConfig: null
+        };
+      }
+
+      // Ambil riwayat dalam siklus 7-ronde saat ini
+      const currentCycleStartIdx = (cycleNumber - 1) * 7;
+      const currentCycleHistory = state.history.slice(currentCycleStartIdx);
+      const facedInCurrentCycle = new Set(currentCycleHistory.map(h => h.opponentId));
+
+      // Kandidat yang belum ditemui di siklus saat ini & masih hidup
+      let unvisitedAlive = aliveOpponents.filter(o => !facedInCurrentCycle.has(o.id));
+
+      // Fallback jika karena eliminasi semua pemain hidup sudah pernah ditemui
+      if (unvisitedAlive.length === 0) {
+        const lastFacedId = state.history.length > 0 ? state.history[state.history.length - 1].opponentId : -1;
+        unvisitedAlive = aliveOpponents.filter(o => o.id !== lastFacedId);
+        if (unvisitedAlive.length === 0) unvisitedAlive = [...aliveOpponents];
+      }
+
+      // Jika tinggal 1 kandidat yang belum ditemui di siklus ini -> 100% PASTI!
+      if (unvisitedAlive.length === 1) {
+        const certain = unvisitedAlive[0];
+        return {
+          nextRound,
+          cycleIndex,
+          cycleNumber,
+          lockedOpponent: certain,
+          candidates: [certain],
+          confidenceText: "100% TERKUNCI (SISA POOL)",
+          probabilityLabel: "100% PASTI",
+          reason: `Semua pemain hidup lainnya sudah kamu hadapi pada siklus ini. <strong class="text-emerald-300">${escapeHtml(certain.name)}</strong> adalah satu-satunya lawan tersisa!`,
+          clueConfig: null
+        };
+      }
+
+      // Cek apakah pengguna sudah mengunci pola via Clue 1-Klik untuk ronde ini
+      if (state.clueLocks[nextRound] !== undefined) {
+        const lockedId = state.clueLocks[nextRound];
+        const lockedOpp = state.opponents.find(o => o.id === lockedId && !o.eliminated);
+        if (lockedOpp) {
+          return {
+            nextRound,
+            cycleIndex,
+            cycleNumber,
+            lockedOpponent: lockedOpp,
+            candidates: [lockedOpp],
+            confidenceText: "100% TERKUNCI (POLA ROTASI)",
+            probabilityLabel: "100% PASTI",
+            reason: `Berdasarkan pasangan pertarungan ronde sebelumnya, sistem mengunci <strong class="text-amber-300">${escapeHtml(lockedOpp.name)}</strong> sebagai lawanmu berikutnya!`,
+            clueConfig: buildClueConfig(nextRound, cycleIndex, unvisitedAlive)
+          };
+        }
+      }
+
+      // Jika Siklus >= 2 (Ronde 8+), cek urutan rotasi dari Siklus 1 pada posisi yang sama!
+      if (cycleNumber >= 2) {
+        const sameSlotPrevCycle = state.history[(cycleIndex - 1)];
+        if (sameSlotPrevCycle) {
+          const mirroredOpp = state.opponents.find(o => o.id === sameSlotPrevCycle.opponentId);
+          if (mirroredOpp && !mirroredOpp.eliminated && unvisitedAlive.some(u => u.id === mirroredOpp.id)) {
+            return {
+              nextRound,
+              cycleIndex,
+              cycleNumber,
+              lockedOpponent: mirroredOpp,
+              candidates: unvisitedAlive,
+              confidenceText: "95% ROTASI SIKLUS BERULANG",
+              probabilityLabel: "95% POLA",
+              reason: `Pada Siklus #1 slot PvP ${cycleIndex}, kamu melawan <strong class="text-cyan-300">${escapeHtml(mirroredOpp.name)}</strong>. Jika tidak ada pemain gugur yang menggeser bracket, urutan siklus akan berulang!`,
+              clueConfig: null
+            };
+          }
+        }
+      }
+
+      // Logika spesifik Ronde PvP 3, 5, 6 dalam Siklus
+      const clueConfig = buildClueConfig(nextRound, cycleIndex, unvisitedAlive);
+      const probEach = (100 / unvisitedAlive.length).toFixed(0);
+
+      let reasonText = `Tersisa <strong class="text-cyan-300">${unvisitedAlive.length} kandidat</strong> yang belum ditemui dalam siklus ini (peluang masing-masing ~${probEach}%).`;
+      let badgeText = `POOL TERSISA (${unvisitedAlive.length} LAWAN)`;
+
+      if (clueConfig) {
+        badgeText = `SIAP KUNCI 100% (RONDE PvP ${cycleIndex})`;
+        reasonText = `Pola terbuka! Cek papan skor: <strong class="text-amber-300">${clueConfig.plainQuestion}</strong> Klik namanya pada panel kuning di bawah untuk mengunci lawanmu 100%!`;
+      } else if (cycleIndex === 1) {
+        badgeText = "FASE PEMBUKA (ACAK)";
+        reasonText = `Ronde PvP 1 bersifat acak dari 7 lawan. Klik tombol <strong class="text-cyan-300">LAWAN</strong> pada pemain yang kamu hadapi sekarang.`;
+      }
+
+      return {
+        nextRound,
+        cycleIndex,
+        cycleNumber,
+        lockedOpponent: null,
+        candidates: unvisitedAlive,
+        confidenceText: badgeText,
+        probabilityLabel: `${probEach}% / Kandidat`,
+        reason: reasonText,
+        clueConfig
+      };
+    }
+
+    /**
+     * Membangun pertanyaan 1-klik untuk mengunci 100% lawan pada Ronde PvP 3, 5, dan 6
+     */
+    function buildClueConfig(nextRound, cycleIndex, unvisitedAlive) {
+      const cycleBase = Math.floor((nextRound - 1) / 7) * 7;
+      // R3 butuh tahu siapa yang dilawan oleh [Lawan R1] saat [R2]
+      if (cycleIndex === 3 && state.history[cycleBase + 0] && state.history[cycleBase + 1]) {
+        const r1Opp = state.opponents[state.history[cycleBase + 0].opponentId];
+        const r2Opp = state.opponents[state.history[cycleBase + 1].opponentId];
+        if (r1Opp && !r1Opp.eliminated) {
+          // Kandidat yang mungkin dilawan r1Opp pada R2 (kecuali dirinya sendiri dan kita)
+          const possibleChoices = unvisitedAlive.filter(o => o.id !== r1Opp.id);
+          return {
+            targetRound: nextRound,
+            anchorName: r1Opp.name,
+            prevRoundLabel: `PvP ${cycleBase + 2}`,
+            plainQuestion: `Siapa yang dilawan oleh ${r1Opp.name} saat PvP ${cycleBase + 2}?`,
+            htmlQuestion: `Siapa yang dilawan oleh <span class="text-cyan-300 underline decoration-cyan-500/50">${escapeHtml(r1Opp.name)}</span> pada ronde sebelumnya?`,
+            choices: possibleChoices.length > 0 ? possibleChoices : unvisitedAlive
+          };
+        }
+      }
+
+      // R5 butuh tahu siapa yang dilawan oleh [Lawan R1] saat [R4]
+      if (cycleIndex === 5 && state.history[cycleBase + 0] && state.history[cycleBase + 3]) {
+        const r1Opp = state.opponents[state.history[cycleBase + 0].opponentId];
+        if (r1Opp && !r1Opp.eliminated) {
+          const possibleChoices = unvisitedAlive.filter(o => o.id !== r1Opp.id);
+          return {
+            targetRound: nextRound,
+            anchorName: r1Opp.name,
+            prevRoundLabel: `PvP ${cycleBase + 4}`,
+            plainQuestion: `Siapa yang dilawan oleh ${r1Opp.name} saat PvP ${cycleBase + 4}?`,
+            htmlQuestion: `Siapa yang dilawan oleh <span class="text-cyan-300 underline decoration-cyan-500/50">${escapeHtml(r1Opp.name)}</span> pada ronde barusan?`,
+            choices: possibleChoices.length > 0 ? possibleChoices : unvisitedAlive
+          };
+        }
+      }
+
+      // R6 butuh tahu siapa yang dilawan oleh [Lawan R3] saat [R5]
+      if (cycleIndex === 6 && state.history[cycleBase + 2] && state.history[cycleBase + 4]) {
+        const r3Opp = state.opponents[state.history[cycleBase + 2].opponentId];
+        if (r3Opp && !r3Opp.eliminated) {
+          const possibleChoices = unvisitedAlive.filter(o => o.id !== r3Opp.id);
+          return {
+            targetRound: nextRound,
+            anchorName: r3Opp.name,
+            prevRoundLabel: `PvP ${cycleBase + 5}`,
+            plainQuestion: `Siapa yang dilawan oleh ${r3Opp.name} saat PvP ${cycleBase + 5}?`,
+            htmlQuestion: `Siapa yang dilawan oleh <span class="text-cyan-300 underline decoration-cyan-500/50">${escapeHtml(r3Opp.name)}</span> pada ronde barusan?`,
+            choices: possibleChoices.length > 0 ? possibleChoices : unvisitedAlive
+          };
+        }
+      }
+
+      return null;
+    }
+
+    // ============================================================================
+    // USER ACTIONS
+    // ============================================================================
+    function recordFacedOpponent(opponentId) {
+      const opp = state.opponents.find(o => o.id === opponentId);
+      if (!opp) return;
+      if (opp.eliminated) {
+        showToast(`${opp.name} sudah tereliminasi! Aktifkan kembali jika salah klik.`, 'warning');
+        return;
+      }
+
+      const nextRound = state.history.length + 1;
+      state.history.push({
+        roundNum: nextRound,
+        opponentId: opp.id,
+        timestamp: Date.now()
+      });
+
+      showToast(`Ronde PvP ${nextRound}: Melawan ${opp.name} dicatat!`, 'success');
+      renderAll();
+    }
+
+    function undoLastRound() {
+      if (state.history.length === 0) return;
+      const removed = state.history.pop();
+      delete state.clueLocks[removed.roundNum];
+      delete state.clueLocks[removed.roundNum + 1];
+      showToast(`Ronde PvP ${removed.roundNum} dibatalkan.`, 'info');
+      renderAll();
+    }
+
+    function toggleEliminated(opponentId) {
+      const opp = state.opponents.find(o => o.id === opponentId);
+      if (!opp) return;
+      opp.eliminated = !opp.eliminated;
+      if (opp.eliminated) {
+        opp.hp = 0;
+        showToast(`${opp.name} ditandai ELIMINASI. Rotasi disesuaikan!`, 'warning');
+      } else {
+        opp.hp = 50;
+        showToast(`${opp.name} dikembalikan ke status HIDUP.`, 'info');
+      }
+      renderAll();
+    }
+
+    function updateOpponentName(opponentId, newName) {
+      const opp = state.opponents.find(o => o.id === opponentId);
+      if (!opp) return;
+      const trimmed = newName.trim();
+      opp.name = trimmed || `Lawan ${opponentId + 1}`;
+      renderPredictionHero();
+      renderHistoryTimeline();
+    }
+
+    function lockClueChoice(targetRound, chosenOpponentId) {
+      state.clueLocks[targetRound] = chosenOpponentId;
+      const opp = state.opponents.find(o => o.id === chosenOpponentId);
+      if (opp) {
+        showToast(`Pola Terkunci 100%! Lawan berikutnya: ${opp.name}`, 'success');
+      }
+      renderAll();
+    }
+
+    function resetMatch() {
+      state.opponents = Array.from({ length: 7 }, (_, i) => ({
+        id: i,
+        name: `Lawan ${i + 1}`,
+        hp: 100,
+        eliminated: false
+      }));
+      state.history = [];
+      state.clueLocks = {};
+
+      // Reset preview gambar
+      document.getElementById('dropzone-idle').classList.remove('hidden');
+      document.getElementById('dropzone-preview-wrapper').classList.add('hidden');
+      document.getElementById('ai-result-box').classList.add('hidden');
+      document.getElementById('screenshot-input').value = '';
+
+      showToast('Match baru dimulai! Semua data direset.', 'info');
+      renderAll();
+    }
+
+    // ============================================================================
+    // RENDER FUNCTIONS
+    // ============================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderPredictionHero() {
+      const pred = calculatePrediction();
+      const stageText = STAGE_LABELS[pred.nextRound - 1] || `PvP ${pred.nextRound}`;
+
+      elCurrentRoundBadge.textContent = `RONDE ${stageText.toUpperCase()}`;
+      elConfidenceBadge.textContent = pred.confidenceText;
+      elPredictionReason.innerHTML = pred.reason;
+
+      const aliveCount = state.opponents.filter(o => !o.eliminated).length;
+      elAliveCounter.textContent = `${aliveCount} / 7 Hidup`;
+
+      if (pred.lockedOpponent) {
+        elPredictedName.textContent = pred.lockedOpponent.name;
+        elPredictedName.className = "font-display font-black text-2xl sm:text-4xl tracking-wide bg-gradient-to-r from-emerald-300 via-cyan-200 to-amber-300 bg-clip-text text-transparent";
+        elPredictedProb.textContent = pred.probabilityLabel;
+        elPredictedProb.className = "px-3.5 py-1.5 rounded-xl font-display font-extrabold text-sm sm:text-base bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 shadow-lg shadow-emerald-500/10";
+      } else if (pred.candidates.length > 0) {
+        elPredictedName.textContent = pred.candidates.map(c => c.name).slice(0, 2).join(' / ') + (pred.candidates.length > 2 ? ` (+${pred.candidates.length - 2})` : '');
+        elPredictedName.className = "font-display font-black text-xl sm:text-3xl tracking-wide text-white";
+        elPredictedProb.textContent = pred.probabilityLabel;
+        elPredictedProb.className = "px-3 py-1 rounded-xl font-display font-extrabold text-xs sm:text-sm bg-slate-800 text-cyan-300 border border-cyan-500/30";
+      } else {
+        elPredictedName.textContent = "Match Selesai";
+        elPredictedProb.textContent = "-";
+      }
+
+      // Render candidate pills
+      elCandidatePills.innerHTML = '';
+      if (pred.candidates.length === 0) {
+        elCandidatePills.innerHTML = `<span class="text-xs text-slate-500">Tidak ada kandidat aktif</span>`;
+      } else {
+        pred.candidates.forEach(cand => {
+          const isLocked = pred.lockedOpponent && pred.lockedOpponent.id === cand.id;
+          const pill = document.createElement('button');
+          pill.type = 'button';
+          pill.onclick = () => recordFacedOpponent(cand.id);
+          pill.title = `Klik jika baru saja melawan ${cand.name}`;
+          pill.className = isLocked
+            ? "px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 hover:bg-emerald-500/40 transition flex items-center gap-1"
+            : "px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-900 text-cyan-200 border border-cyan-500/30 hover:border-cyan-400 hover:bg-cyan-500/20 transition";
+          pill.innerHTML = `${isLocked ? '🎯 ' : ''}${escapeHtml(cand.name)}`;
+          elCandidatePills.appendChild(pill);
+        });
+      }
+
+      // Render Clue Helper Banner (for Round 3, 5, 6)
+      if (pred.clueConfig) {
+        elPatternClueBanner.classList.remove('hidden');
+        elClueQuestionText.innerHTML = pred.clueConfig.htmlQuestion;
+        elClueQuickButtons.innerHTML = '';
+
+        pred.clueConfig.choices.forEach(choice => {
+          const isSelected = state.clueLocks[pred.clueConfig.targetRound] === choice.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.onclick = () => lockClueChoice(pred.clueConfig.targetRound, choice.id);
+          btn.className = isSelected
+            ? "px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 shadow-md shadow-amber-400/30 transition"
+            : "px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900/90 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition";
+          btn.textContent = choice.name;
+          elClueQuickButtons.appendChild(btn);
+        });
+      } else {
+        elPatternClueBanner.classList.add('hidden');
+      }
+
+      // Update Cycle Step Pills
+      elCycleIndicator.textContent = `Siklus #${pred.cycleNumber} (PvP ${pred.cycleIndex}/7)`;
+      elPvpStepPills.innerHTML = '';
+      for (let i = 1; i <= 7; i++) {
+        const pill = document.createElement('div');
+        const isDone = i < pred.cycleIndex;
+        const isCurrent = i === pred.cycleIndex;
+        const isAutoLockRound = (i === 3 || i === 5 || i === 6 || i === 7);
+        pill.className = `py-1.5 rounded-lg text-center text-[11px] font-display font-bold border ${
+          isCurrent
+            ? 'bg-cyan-500 text-slate-950 border-cyan-300 shadow-sm shadow-cyan-500/40'
+            : isDone
+              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+              : isAutoLockRound
+                ? 'bg-purple-500/10 text-purple-300 border-purple-500/30'
+                : 'bg-slate-900/80 text-slate-500 border-slate-800'
+        }`;
+        pill.textContent = `R${i}`;
+        pill.title = isAutoLockRound ? `Ronde PvP ${i} (Kunci Pola 100%)` : `Ronde PvP ${i}`;
+        elPvpStepPills.appendChild(pill);
+      }
+
+      elBtnUndo.disabled = state.history.length === 0;
+    }
+
+    function renderOpponentsGrid() {
+      const pred = calculatePrediction();
+      const cycleNumber = Math.floor(state.history.length / 7) + 1;
+      const currentCycleHistory = state.history.slice((cycleNumber - 1) * 7);
+      const facedSet = new Set(currentCycleHistory.map(h => h.opponentId));
+
+      elOpponentsGrid.innerHTML = '';
+
+      state.opponents.forEach((opp, idx) => {
+        const isPredicted = pred.lockedOpponent && pred.lockedOpponent.id === opp.id;
+        const isCandidate = pred.candidates.some(c => c.id === opp.id);
+        const alreadyFaced = facedSet.has(opp.id);
+
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl border transition ${
+          opp.eliminated
+            ? 'bg-slate-950/40 border-slate-900 opacity-55'
+            : isPredicted
+              ? 'bg-gradient-to-r from-emerald-950/60 via-slate-900 to-cyan-950/50 border-emerald-400/60 shadow-md shadow-emerald-500/10'
+              : isCandidate
+                ? 'bg-slate-900/85 border-slate-700/90 hover:border-cyan-500/50'
+                : 'bg-slate-950/75 border-slate-800/80'
+        }`;
+
+        // Left: Number badge + Editable Name + Status Tag
+        const leftDiv = document.createElement('div');
+        leftDiv.className = 'flex items-center gap-2.5 flex-1 min-w-0';
+
+        const numBadge = document.createElement('span');
+        numBadge.className = `w-7 h-7 rounded-xl flex items-center justify-center font-display font-bold text-xs flex-shrink-0 ${
+          opp.eliminated
+            ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+            : isPredicted
+              ? 'bg-emerald-400 text-slate-950'
+              : 'bg-slate-800 text-slate-300 border border-slate-700'
+        }`;
+        numBadge.textContent = `#${idx + 1}`;
+
+        const nameWrapper = document.createElement('div');
+        nameWrapper.className = 'flex-1 min-w-0';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = opp.name;
+        nameInput.disabled = opp.eliminated;
+        nameInput.setAttribute('aria-label', `Nama Lawan ${idx + 1}`);
+        nameInput.className = `w-full bg-transparent text-sm font-bold focus:outline-none focus:bg-slate-800/90 focus:px-2 focus:py-0.5 rounded-lg transition truncate ${
+          opp.eliminated ? 'line-through text-slate-500' : 'text-white'
+        }`;
+        nameInput.addEventListener('change', (e) => updateOpponentName(opp.id, e.target.value));
+
+        const subRow = document.createElement('div');
+        subRow.className = 'flex items-center gap-1.5 mt-0.5';
+
+        if (opp.eliminated) {
+          subRow.innerHTML = `<span class="text-[10px] font-bold uppercase text-rose-400">Tereliminasi</span>`;
+        } else if (isPredicted) {
+          subRow.innerHTML = `<span class="text-[10px] font-extrabold uppercase text-emerald-400">🎯 Target Prediksi 100%</span>`;
+        } else if (alreadyFaced) {
+          subRow.innerHTML = `<span class="text-[10px] font-medium text-slate-400">✓ Sudah dilawan siklus ini</span>`;
+        } else {
+          subRow.innerHTML = `<span class="text-[10px] font-medium text-cyan-400">• Belum dilawan (Kandidat)</span>`;
+        }
+
+        nameWrapper.appendChild(nameInput);
+        nameWrapper.appendChild(subRow);
+        leftDiv.appendChild(numBadge);
+        leftDiv.appendChild(nameWrapper);
+
+        // Right: Action Buttons ("LAWAN" + "ELIMINASI")
+        const rightDiv = document.createElement('div');
+        rightDiv.className = 'flex items-center gap-1.5 flex-shrink-0';
+
+        const btnFaced = document.createElement('button');
+        btnFaced.type = 'button';
+        btnFaced.disabled = opp.eliminated;
+        btnFaced.onclick = () => recordFacedOpponent(opp.id);
+        btnFaced.className = opp.eliminated
+          ? 'px-3 py-2 rounded-xl text-xs font-bold bg-slate-800/40 text-slate-600 cursor-not-allowed'
+          : isPredicted
+            ? 'px-3.5 py-2 rounded-xl text-xs font-display font-extrabold bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 shadow-md shadow-emerald-500/20 active:scale-95 transition'
+            : 'px-3.5 py-2 rounded-xl text-xs font-display font-bold bg-cyan-500/20 hover:bg-cyan-500 hover:text-slate-950 text-cyan-300 border border-cyan-500/40 active:scale-95 transition';
+        btnFaced.textContent = 'LAWAN';
+
+        const btnElim = document.createElement('button');
+        btnElim.type = 'button';
+        btnElim.onclick = () => toggleEliminated(opp.id);
+        btnElim.title = opp.eliminated ? 'Hidupkan kembali pemain' : 'Tandai pemain tereliminasi/mati';
+        btnElim.className = opp.eliminated
+          ? 'p-2 rounded-xl bg-rose-500/25 text-rose-300 border border-rose-500/40 hover:bg-rose-500/35 transition'
+          : 'p-2 rounded-xl bg-slate-800/90 text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 border border-slate-700 transition';
+        btnElim.innerHTML = `
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+          </svg>
+        `;
+
+        rightDiv.appendChild(btnFaced);
+        rightDiv.appendChild(btnElim);
+
+        row.appendChild(leftDiv);
+        row.appendChild(rightDiv);
+        elOpponentsGrid.appendChild(row);
+      });
+    }
+
+    function renderHistoryTimeline() {
+      elTotalRoundsPlayed.textContent = `${state.history.length} Ronde Tercatat`;
+
+      if (state.history.length === 0) {
+        elHistoryTimeline.innerHTML = `
+          <div class="w-full py-6 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-2xl">
+            Belum ada riwayat ronde. Klik tombol <strong class="text-cyan-400">LAWAN</strong> pada pemain yang kamu hadapi di Ronde 1 untuk memulai prediksi!
+          </div>
+        `;
+        return;
+      }
+
+      elHistoryTimeline.innerHTML = '';
+      state.history.forEach((entry) => {
+        const opp = state.opponents.find(o => o.id === entry.opponentId);
+        const stageName = STAGE_LABELS[entry.roundNum - 1] || `PvP ${entry.roundNum}`;
+
+        const card = document.createElement('div');
+        card.className = 'flex-shrink-0 min-w-[135px] rounded-2xl bg-slate-900/90 border border-slate-800 p-3 flex flex-col justify-between gap-1.5';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-display font-bold uppercase text-cyan-400">${escapeHtml(stageName)}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">#${entry.opponentId + 1}</span>
+          </div>
+          <p class="text-xs font-bold text-white truncate" title="${escapeHtml(opp ? opp.name : 'Unknown')}">
+            ${escapeHtml(opp ? opp.name : 'Unknown')}
+          </p>
+        `;
+        elHistoryTimeline.appendChild(card);
+      });
+
+      // Auto-scroll ke ujung kanan timeline
+      elHistoryTimeline.scrollLeft = elHistoryTimeline.scrollWidth;
+    }
+
+    function renderAll() {
+      renderPredictionHero();
+      renderOpponentsGrid();
+      renderHistoryTimeline();
+    }
+
+    // ============================================================================
+    // GEMINI VISION API: DETEKSI SCREENSHOT / GAMBAR PAPAN SKOR MCGG
+    // ============================================================================
+    async function analyzeScreenshotWithGemini(base64Data, mimeType) {
+      const overlay = document.getElementById('ai-loading-overlay');
+      const resultBox = document.getElementById('ai-result-box');
+      const summaryText = document.getElementById('ai-summary-text');
+      const detectedStageBadge = document.getElementById('ai-detected-stage');
+
+      overlay.classList.remove('hidden');
+
+      const prompt = `Kamu adalah asisten analis pertandingan game "Magic Chess: Go Go" (MCGG).
+Analisis tangkapan layar (screenshot) game ini secara teliti.
+Tugasmu:
+1. Ekstrak daftar pemain lawan yang terlihat di papan skor / daftar pemain sisi kanan layar (maksimal 7 pemain lawan; jangan masukkan pemain milik pengguna sendiri jika bisa dibedakan seperti label "Saya"/"You"/bingkai emas paling atas atau tanda pemain sendiri). Jika terlihat 8 pemain total, keluarkan 7 pemain lawan.
+2. Untuk setiap lawan, ekstrak:
+   - "name": nickname pemain secara akurat.
+   - "hp": angka HP/darah pemain (0 jika sudah mati/eliminasi/abu-abu, atau 100 jika tidak terlihat jelas).
+   - "eliminated": boolean (true jika HP 0, avatar abu-abu, atau ada ikon tengkorak/eliminasi).
+3. Deteksi ronde atau stage saat ini jika terlihat di bagian atas layar (misal "I-2", "I-3", "II-1", "II-4", "III-2", dsb.).
+4. Periksa apakah terlihat ikon pedang silang (pertarungan aktif) atau informasi siapa sedang melawan siapa:
+   - "userCurrentOpponentName": nama lawan yang sedang dihadapi oleh pemain utama (user) pada screenshot ini jika terlihat jelas (kosongkan string "" jika tidak terlihat).
+   - "summaryIndonesian": ringkasan singkat 1-2 kalimat dalam Bahasa Indonesia tentang kondisi papan skor yang terdeteksi.
+
+Kembalikan HANYA JSON sesuai skema.`;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: mimeType || "image/png",
+                  data: base64Data
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              stage: { type: "STRING" },
+              userCurrentOpponentName: { type: "STRING" },
+              summaryIndonesian: { type: "STRING" },
+              opponents: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    name: { type: "STRING" },
+                    hp: { type: "INTEGER" },
+                    eliminated: { type: "BOOLEAN" }
+                  },
+                  required: ["name", "hp", "eliminated"]
+                }
+              }
+            },
+            required: ["stage", "userCurrentOpponentName", "summaryIndonesian", "opponents"]
+          }
+        }
+      };
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      // Exponential backoff retry
+      const maxRetries = 3;
+      let delay = 1000;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const result = await response.json();
+          const rawJsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+          if (!rawJsonText) {
+            throw new Error("Respons AI kosong.");
+          }
+
+          const parsed = JSON.parse(rawJsonText);
+          applyDetectedData(parsed);
+
+          overlay.classList.add('hidden');
+          resultBox.classList.remove('hidden');
+          detectedStageBadge.textContent = parsed.stage ? `Stage ${parsed.stage}` : 'Terdeteksi';
+          summaryText.textContent = parsed.summaryIndonesian || '7 slot pemain berhasil diperbarui dari tangkapan layar.';
+          showToast('Screenshot berhasil dianalisis oleh Gemini AI!', 'success');
+          return;
+
+        } catch (err) {
+          if (attempt === maxRetries) {
+            overlay.classList.add('hidden');
+            showToast('Gagal menganalisis gambar. Pastikan screenshot jelas dan coba lagi.', 'error');
+            return;
+          }
+          await new Promise(res => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    /**
+     * Menerapkan hasil JSON dari Gemini Vision ke state aplikasi tanpa menimpa riwayat yang sudah ada secara destruktif
+     */
+    function applyDetectedData(data) {
+      if (Array.isArray(data.opponents) && data.opponents.length > 0) {
+        const list = data.opponents.slice(0, 7);
+        list.forEach((item, index) => {
+          if (state.opponents[index]) {
+            if (item.name && item.name.trim()) {
+              state.opponents[index].name = item.name.trim();
+            }
+            state.opponents[index].hp = typeof item.hp === 'number' ? item.hp : 100;
+            state.opponents[index].eliminated = Boolean(item.eliminated) || item.hp === 0;
+          }
+        });
+      }
+
+      // Jika AI mendeteksi lawan yang sedang dihadapi user saat ini, catat otomatis jika belum tercatat di ronde terakhir
+      if (data.userCurrentOpponentName && data.userCurrentOpponentName.trim()) {
+        const targetLower = data.userCurrentOpponentName.trim().toLowerCase();
+        const matchedOpp = state.opponents.find(o =>
+          !o.eliminated && (
+            o.name.toLowerCase() === targetLower ||
+            o.name.toLowerCase().includes(targetLower) ||
+            targetLower.includes(o.name.toLowerCase())
+          )
+        );
+
+        if (matchedOpp) {
+          const lastEntry = state.history[state.history.length - 1];
+          if (!lastEntry || lastEntry.opponentId !== matchedOpp.id) {
+            state.history.push({
+              roundNum: state.history.length + 1,
+              opponentId: matchedOpp.id,
+              timestamp: Date.now()
+            });
+            showToast(`AI mendeteksi kamu sedang melawan ${matchedOpp.name}!`, 'info');
+          }
+        }
+      }
+
+      renderAll();
+    }
+
+    // Handler file gambar (Upload maupun Paste Clipboard)
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('File harus berupa gambar (PNG/JPG/WEBP).', 'warning');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const previewImg = document.getElementById('screenshot-preview');
+        previewImg.src = dataUrl;
+
+        document.getElementById('dropzone-idle').classList.add('hidden');
+        document.getElementById('dropzone-preview-wrapper').classList.remove('hidden');
+
+        // Pisahkan header data:image/...;base64,
+        const [meta, base64Data] = dataUrl.split(',');
+        const mimeMatch = meta.match(/data:(.*?);base64/);
+        const mimeType = mimeMatch ? mimeMatch[1] : 'image/png';
+
+        analyzeScreenshotWithGemini(base64Data, mimeType);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ============================================================================
+    // EVENT LISTENERS
+    // ============================================================================
+    document.getElementById('screenshot-input').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleImageFile(e.target.files[0]);
+      }
+    });
+
+    // Drag & Drop support
+    const dropzone = document.getElementById('screenshot-dropzone');
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('border-cyan-400', 'bg-slate-900/90');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('border-cyan-400', 'bg-slate-900/90');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('border-cyan-400', 'bg-slate-900/90');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Global Clipboard Paste (Ctrl+V) untuk screenshot langsung dari game/emulator
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.indexOf('image') !== -1) {
+          const blob = items[i].getAsFile();
+          if (blob) {
+            handleImageFile(blob);
+            break;
+          }
+        }
+      }
+    });
+
+    document.getElementById('btn-undo-round').addEventListener('click', undoLastRound);
+    document.getElementById('btn-reset-match').addEventListener('click', resetMatch);
+
+    const guidePanel = document.getElementById('guide-panel');
+    document.getElementById('btn-guide-toggle').addEventListener('click', () => {
+      guidePanel.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-guide').addEventListener('click', () => {
+      guidePanel.classList.add('hidden');
+    });
+
+    // Initial Render
+    renderAll();
+  </script>
+</body>
+</html>
