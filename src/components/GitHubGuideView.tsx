@@ -56,14 +56,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - run: npm install && npm run build
+          java-version: '21'
+      - run: npm install --legacy-peer-deps && npm run build
       - run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install --legacy-peer-deps @capacitor/core @capacitor/cli @capacitor/android
           npx cap add android
           npx cap sync android
       - working-directory: android
