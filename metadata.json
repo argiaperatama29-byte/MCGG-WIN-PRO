@@ -1,0 +1,6 @@
+{
+  "name": "GogoScout — Prediksi Lawan Magic Chess: Go Go",
+  "description": "Aplikasi taktis real-time untuk memprediksi lawan berikutnya di Magic Chess: Go Go, menganalisis sinergi dan riwayat duel musuh, serta rekomendasi posisi counter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
